@@ -1,8 +1,17 @@
 package com.tender.agent.knowledgebase.model.dataobject;
 
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
 /**
  * Stores the persisted text chunk metadata.
  */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class KnowledgeChunkDO {
 
     private Long id;
@@ -11,52 +20,4 @@ public class KnowledgeChunkDO {
     private String content;
     private Integer pageNo;
     private Integer tokenCount;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public Long getKnowledgeFileId() {
-        return knowledgeFileId;
-    }
-
-    public void setKnowledgeFileId(Long knowledgeFileId) {
-        this.knowledgeFileId = knowledgeFileId;
-    }
-
-    public Integer getChunkNo() {
-        return chunkNo;
-    }
-
-    public void setChunkNo(Integer chunkNo) {
-        this.chunkNo = chunkNo;
-    }
-
-    public String getContent() {
-        return content;
-    }
-
-    public void setContent(String content) {
-        this.content = content;
-    }
-
-    public Integer getPageNo() {
-        return pageNo;
-    }
-
-    public void setPageNo(Integer pageNo) {
-        this.pageNo = pageNo;
-    }
-
-    public Integer getTokenCount() {
-        return tokenCount;
-    }
-
-    public void setTokenCount(Integer tokenCount) {
-        this.tokenCount = tokenCount;
-    }
 }
