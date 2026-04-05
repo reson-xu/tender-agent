@@ -5,17 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tender.agent.knowledgebase.core.parse.model.ParseRequest;
 import com.tender.agent.knowledgebase.core.parse.model.ParsedDocument;
-import com.tender.agent.knowledgebase.core.parse.parser.PlainTextDocumentParser;
+import com.tender.agent.knowledgebase.core.parse.parser.TikaDocumentParser;
 import org.junit.jupiter.api.Test;
 
-class PlainTextDocumentParserTest {
+class TikaDocumentParserTest {
 
-    private final PlainTextDocumentParser parser = new PlainTextDocumentParser();
+    private final TikaDocumentParser parser = new TikaDocumentParser();
 
     @Test
     void shouldParsePlainTextIntoSinglePage() {
         ParsedDocument parsedDocument = parser.parse(
-            new ParseRequest("sample.txt", "text/plain", "line-1\r\n\r\nline-2")
+            ParseRequest.fromText("sample.txt", "text/plain", "line-1\r\n\r\nline-2")
         );
 
         assertEquals("sample.txt", parsedDocument.documentName());
@@ -24,7 +24,7 @@ class PlainTextDocumentParserTest {
     }
 
     @Test
-    void shouldSupportGenericTextContentType() {
-        assertTrue(parser.supports(new ParseRequest("sample.md", "text/markdown", "hello")));
+    void shouldSupportBinaryContentForMarkdown() {
+        assertTrue(parser.supports(ParseRequest.fromText("sample.md", "text/markdown", "hello")));
     }
 }

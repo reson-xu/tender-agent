@@ -12,7 +12,7 @@ import com.tender.agent.knowledgebase.core.ingest.model.IngestRequest;
 import com.tender.agent.knowledgebase.core.ingest.model.IngestResult;
 import com.tender.agent.knowledgebase.core.ingest.pipeline.KnowledgeIngestor;
 import com.tender.agent.knowledgebase.core.parse.model.ParseRequest;
-import com.tender.agent.knowledgebase.core.parse.parser.PlainTextDocumentParser;
+import com.tender.agent.knowledgebase.core.parse.parser.TikaDocumentParser;
 import com.tender.agent.knowledgebase.core.parse.support.DocumentParserRegistry;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 class KnowledgeIngestorTest {
 
     private final KnowledgeIngestor knowledgeIngestor = new KnowledgeIngestor(
-        new DocumentParserRegistry(List.of(new PlainTextDocumentParser())),
+        new DocumentParserRegistry(List.of(new TikaDocumentParser())),
         new ChunkStrategyRegistry(List.of(
             new ParagraphChunkStrategy(),
             new FixedWindowChunkStrategy(),
@@ -31,7 +31,7 @@ class KnowledgeIngestorTest {
     @Test
     void shouldRunParseAndChunkPipeline() {
         IngestResult ingestResult = knowledgeIngestor.ingest(new IngestRequest(
-            new ParseRequest("sample.txt", "text/plain", "alpha\n\nbeta"),
+            ParseRequest.fromText("sample.txt", "text/plain", "alpha\n\nbeta"),
             new ChunkOptions(ChunkMode.PARAGRAPH, 10, 0)
         ));
 

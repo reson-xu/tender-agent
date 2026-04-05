@@ -14,6 +14,10 @@
     <name>knowledge-base-service</name>
     <description>Knowledge base service for Tender Agent.</description>
 
+    <properties>
+        <tika.version>3.2.3</tika.version>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.tender.agent</groupId>
@@ -29,6 +33,16 @@
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+            <version>${tika.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-parsers-standard-package</artifactId>
+            <version>${tika.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
