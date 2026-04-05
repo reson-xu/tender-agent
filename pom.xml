@@ -20,6 +20,7 @@
 
     <modules>
         <module>tender-framework</module>
+        <module>knowledge-base-service</module>
     </modules>
 
     <properties>
