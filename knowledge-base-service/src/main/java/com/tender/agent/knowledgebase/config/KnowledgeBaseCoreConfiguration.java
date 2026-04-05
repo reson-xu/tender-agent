@@ -5,7 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Registers the core parse, chunk, and ingest beans.
+ * Registers third-party core beans.
  */
 @Configuration(proxyBeanMethods = false)
 public class KnowledgeBaseCoreConfiguration {

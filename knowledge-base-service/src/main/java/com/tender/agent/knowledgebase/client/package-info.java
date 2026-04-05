@@ -1,4 +1,4 @@
 /**
- * External clients for storage, embedding, and vector search.
+ * External clients for embedding and vector search.
  */
 package com.tender.agent.knowledgebase.client;

@@ -8,8 +8,10 @@ import com.tender.agent.knowledgebase.model.dto.CreateKnowledgeBaseDTO;
 import com.tender.agent.knowledgebase.model.dto.KnowledgeBaseDTO;
 import com.tender.agent.knowledgebase.repository.KnowledgeBaseRepository;
 import java.time.LocalDateTime;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 /**
@@ -42,7 +44,7 @@ public class KnowledgeBaseService {
     }
 
     /**
-     * Lists knowledge bases with in-memory pagination.
+     * Lists knowledge bases with database pagination.
      *
      * @param pageNo page number
      * @param pageSize page size
@@ -52,14 +54,18 @@ public class KnowledgeBaseService {
         int resolvedPageNo = pageNo > 0 ? pageNo : KnowledgeBaseConstants.DEFAULT_PAGE_NO;
         int resolvedPageSize = pageSize > 0 ? pageSize : KnowledgeBaseConstants.DEFAULT_PAGE_SIZE;
 
-        List<KnowledgeBaseDTO> records = knowledgeBaseRepository.findAll().stream()
-            .map(this::toDTO)
-            .toList();
+        Page<KnowledgeBaseDO> page = knowledgeBaseRepository.findAll(PageRequest.of(
+            resolvedPageNo - 1,
+            resolvedPageSize,
+            Sort.by(Sort.Direction.ASC, "id")
+        ));
 
-        int fromIndex = Math.min((resolvedPageNo - 1) * resolvedPageSize, records.size());
-        int toIndex = Math.min(fromIndex + resolvedPageSize, records.size());
-
-        return PageResult.of(records.subList(fromIndex, toIndex), records.size(), resolvedPageNo, resolvedPageSize);
+        return PageResult.of(
+            page.getContent().stream().map(this::toDTO).toList(),
+            page.getTotalElements(),
+            resolvedPageNo,
+            resolvedPageSize
+        );
     }
 
     private KnowledgeBaseDTO toDTO(KnowledgeBaseDO knowledgeBaseDO) {

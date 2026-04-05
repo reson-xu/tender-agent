@@ -1,59 +1,43 @@
 package com.tender.agent.knowledgebase.repository;
 
+import com.tender.agent.knowledgebase.enums.KnowledgeFileIndexStatus;
 import com.tender.agent.knowledgebase.model.dataobject.KnowledgeFileDO;
-import java.util.Comparator;
+import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 /**
- * Stores knowledge file metadata in memory.
+ * Persists knowledge file metadata.
  */
 @Repository
-public class KnowledgeFileRepository {
-
-    private final ConcurrentMap<Long, KnowledgeFileDO> storage = new ConcurrentHashMap<>();
-    private final AtomicLong idGenerator = new AtomicLong(1);
+public interface KnowledgeFileRepository extends JpaRepository<KnowledgeFileDO, Long> {
 
     /**
-     * Saves one knowledge file object.
-     *
-     * @param knowledgeFileDO knowledge file data
-     * @return saved object
-     */
-    public KnowledgeFileDO save(KnowledgeFileDO knowledgeFileDO) {
-        if (knowledgeFileDO.getId() == null) {
-            knowledgeFileDO.setId(idGenerator.getAndIncrement());
-        }
-
-        storage.put(knowledgeFileDO.getId(), knowledgeFileDO);
-
-        return knowledgeFileDO;
-    }
-
-    /**
-     * Finds one knowledge file by id.
-     *
-     * @param id file id
-     * @return optional file
-     */
-    public Optional<KnowledgeFileDO> findById(Long id) {
-        return Optional.ofNullable(storage.get(id));
-    }
-
-    /**
-     * Lists all files under one knowledge base.
+     * Pages files under one knowledge base.
      *
      * @param knowledgeBaseId knowledge base id
-     * @return file list
+     * @param pageable page request
+     * @return paged file data
      */
-    public List<KnowledgeFileDO> findByKnowledgeBaseId(Long knowledgeBaseId) {
-        return storage.values().stream()
-            .filter(file -> knowledgeBaseId.equals(file.getKnowledgeBaseId()))
-            .sorted(Comparator.comparing(KnowledgeFileDO::getId))
-            .toList();
-    }
+    Page<KnowledgeFileDO> findByKnowledgeBaseId(Long knowledgeBaseId, Pageable pageable);
+
+    /**
+     * Lists files under one knowledge base and status.
+     *
+     * @param knowledgeBaseId knowledge base id
+     * @param indexStatus file index status
+     * @return matched files
+     */
+    List<KnowledgeFileDO> findByKnowledgeBaseIdAndIndexStatus(Long knowledgeBaseId, KnowledgeFileIndexStatus indexStatus);
+
+    /**
+     * Lists files by ids.
+     *
+     * @param ids file ids
+     * @return matched files
+     */
+    List<KnowledgeFileDO> findByIdIn(Collection<Long> ids);
 }

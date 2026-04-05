@@ -1,7 +1,8 @@
 package com.tender.agent.knowledgebase.service.retrieval;
 
 import com.tender.agent.framework.core.exception.BizException;
-import com.tender.agent.knowledgebase.client.KeywordSearchClient;
+import com.tender.agent.knowledgebase.client.EmbeddingClient;
+import com.tender.agent.knowledgebase.client.VectorIndexClient;
 import com.tender.agent.knowledgebase.constant.KnowledgeBaseConstants;
 import com.tender.agent.knowledgebase.enums.KnowledgeBaseErrorCode;
 import com.tender.agent.knowledgebase.enums.KnowledgeFileIndexStatus;
@@ -9,7 +10,6 @@ import com.tender.agent.knowledgebase.model.dataobject.KnowledgeFileDO;
 import com.tender.agent.knowledgebase.model.dto.RetrievalResultDTO;
 import com.tender.agent.knowledgebase.model.dto.RetrievalSearchDTO;
 import com.tender.agent.knowledgebase.repository.KnowledgeBaseRepository;
-import com.tender.agent.knowledgebase.repository.KnowledgeChunkRepository;
 import com.tender.agent.knowledgebase.repository.KnowledgeFileRepository;
 import java.util.List;
 import java.util.Map;
@@ -27,8 +27,8 @@ public class KnowledgeRetrievalService {
 
     private final KnowledgeBaseRepository knowledgeBaseRepository;
     private final KnowledgeFileRepository knowledgeFileRepository;
-    private final KnowledgeChunkRepository knowledgeChunkRepository;
-    private final KeywordSearchClient keywordSearchClient;
+    private final EmbeddingClient embeddingClient;
+    private final VectorIndexClient vectorIndexClient;
 
     /**
      * Searches indexed chunks under one knowledge base.
@@ -41,10 +41,10 @@ public class KnowledgeRetrievalService {
             throw new BizException(KnowledgeBaseErrorCode.KNOWLEDGE_BASE_NOT_FOUND);
         }
 
-        List<KnowledgeFileDO> knowledgeFiles = knowledgeFileRepository.findByKnowledgeBaseId(request.knowledgeBaseId())
-            .stream()
-            .filter(file -> file.getIndexStatus() == KnowledgeFileIndexStatus.SUCCESS)
-            .toList();
+        List<KnowledgeFileDO> knowledgeFiles = knowledgeFileRepository.findByKnowledgeBaseIdAndIndexStatus(
+            request.knowledgeBaseId(),
+            KnowledgeFileIndexStatus.SUCCESS
+        );
 
         if (knowledgeFiles.isEmpty()) {
             return List.of();
@@ -55,12 +55,13 @@ public class KnowledgeRetrievalService {
 
         int resolvedTopK = request.topK() != null ? request.topK() : KnowledgeBaseConstants.DEFAULT_TOP_K;
 
-        return keywordSearchClient.search(
-                request.queryText(),
-                knowledgeChunkRepository.findByKnowledgeFileIds(fileMap.keySet()),
+        return vectorIndexClient.search(
+                request.knowledgeBaseId(),
+                embeddingClient.embed(request.queryText()),
                 resolvedTopK
             )
             .stream()
+            .filter(hit -> fileMap.containsKey(hit.knowledgeFileId()))
             .map(hit -> new RetrievalResultDTO(
                 hit.knowledgeFileId(),
                 fileMap.get(hit.knowledgeFileId()).getFileName(),

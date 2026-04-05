@@ -2,7 +2,9 @@ package com.tender.agent.knowledgebase.service.file;
 
 import com.tender.agent.framework.core.exception.BizException;
 import com.tender.agent.framework.core.response.PageResult;
-import com.tender.agent.knowledgebase.client.InMemoryObjectStorageClient;
+import com.tender.agent.knowledgebase.client.EmbeddingClient;
+import com.tender.agent.knowledgebase.client.VectorChunkDocument;
+import com.tender.agent.knowledgebase.client.VectorIndexClient;
 import com.tender.agent.knowledgebase.constant.KnowledgeBaseConstants;
 import com.tender.agent.knowledgebase.core.chunk.model.ChunkOptions;
 import com.tender.agent.knowledgebase.core.ingest.model.IngestRequest;
@@ -14,6 +16,7 @@ import com.tender.agent.knowledgebase.enums.KnowledgeIndexTaskStatus;
 import com.tender.agent.knowledgebase.model.dataobject.KnowledgeBaseDO;
 import com.tender.agent.knowledgebase.model.dataobject.KnowledgeChunkDO;
 import com.tender.agent.knowledgebase.model.dataobject.KnowledgeFileDO;
+import com.tender.agent.knowledgebase.model.dataobject.KnowledgeFilePayloadDO;
 import com.tender.agent.knowledgebase.model.dataobject.KnowledgeIndexTaskDO;
 import com.tender.agent.knowledgebase.model.dto.ApplyUploadTicketDTO;
 import com.tender.agent.knowledgebase.model.dto.CompleteUploadDTO;
@@ -21,6 +24,7 @@ import com.tender.agent.knowledgebase.model.dto.KnowledgeFileDTO;
 import com.tender.agent.knowledgebase.model.dto.UploadTicketDTO;
 import com.tender.agent.knowledgebase.repository.KnowledgeBaseRepository;
 import com.tender.agent.knowledgebase.repository.KnowledgeChunkRepository;
+import com.tender.agent.knowledgebase.repository.KnowledgeFilePayloadRepository;
 import com.tender.agent.knowledgebase.repository.KnowledgeFileRepository;
 import com.tender.agent.knowledgebase.repository.KnowledgeIndexTaskRepository;
 import com.tender.agent.knowledgebase.service.ingest.KnowledgeIngestService;
@@ -29,6 +33,9 @@ import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 /**
@@ -41,9 +48,11 @@ public class KnowledgeFileService {
     private final KnowledgeBaseRepository knowledgeBaseRepository;
     private final KnowledgeFileRepository knowledgeFileRepository;
     private final KnowledgeChunkRepository knowledgeChunkRepository;
+    private final KnowledgeFilePayloadRepository knowledgeFilePayloadRepository;
     private final KnowledgeIndexTaskRepository knowledgeIndexTaskRepository;
-    private final InMemoryObjectStorageClient objectStorageClient;
     private final KnowledgeIngestService knowledgeIngestService;
+    private final EmbeddingClient embeddingClient;
+    private final VectorIndexClient vectorIndexClient;
 
     /**
      * Creates one upload ticket and file metadata.
@@ -71,10 +80,7 @@ public class KnowledgeFileService {
             .build();
 
         KnowledgeFileDO savedFile = knowledgeFileRepository.save(knowledgeFileDO);
-        String uploadUrl = objectStorageClient.buildUploadUrl(
-            KnowledgeBaseConstants.DEFAULT_UPLOAD_URL_PREFIX,
-            savedFile.getStorageKey()
-        );
+        String uploadUrl = KnowledgeBaseConstants.DEFAULT_UPLOAD_URL_PREFIX + savedFile.getStorageKey();
 
         return new UploadTicketDTO(
             savedFile.getId(),
@@ -94,7 +100,10 @@ public class KnowledgeFileService {
         KnowledgeFileDO knowledgeFileDO = requireKnowledgeFile(knowledgeFileId);
         byte[] content = decodeBase64(request.base64Content());
 
-        objectStorageClient.putObject(knowledgeFileDO.getStorageBucket(), knowledgeFileDO.getStorageKey(), content);
+        knowledgeFilePayloadRepository.save(KnowledgeFilePayloadDO.builder()
+            .knowledgeFileId(knowledgeFileId)
+            .content(content)
+            .build());
 
         knowledgeFileDO.setUpdatedAt(LocalDateTime.now());
         knowledgeFileDO.setErrorMessage(null);
@@ -109,10 +118,9 @@ public class KnowledgeFileService {
      */
     public void index(Long knowledgeFileId) {
         KnowledgeFileDO knowledgeFileDO = requireKnowledgeFile(knowledgeFileId);
-
-        if (!objectStorageClient.exists(knowledgeFileDO.getStorageBucket(), knowledgeFileDO.getStorageKey())) {
-            throw new BizException(KnowledgeBaseErrorCode.KNOWLEDGE_FILE_CONTENT_MISSING);
-        }
+        KnowledgeFilePayloadDO knowledgeFilePayloadDO = knowledgeFilePayloadRepository.findById(knowledgeFileId)
+            .orElseThrow(() -> new BizException(KnowledgeBaseErrorCode.KNOWLEDGE_FILE_CONTENT_MISSING));
+        KnowledgeBaseDO knowledgeBaseDO = requireKnowledgeBase(knowledgeFileDO.getKnowledgeBaseId());
 
         LocalDateTime startTime = LocalDateTime.now();
 
@@ -132,18 +140,23 @@ public class KnowledgeFileService {
         knowledgeFileRepository.save(knowledgeFileDO);
 
         try {
-            byte[] content = objectStorageClient.getObject(
-                knowledgeFileDO.getStorageBucket(),
-                knowledgeFileDO.getStorageKey()
-            );
-
             IngestResult ingestResult = knowledgeIngestService.ingest(new IngestRequest(
-                new ParseRequest(knowledgeFileDO.getFileName(), knowledgeFileDO.getContentType(), content),
+                new ParseRequest(
+                    knowledgeFileDO.getFileName(),
+                    knowledgeFileDO.getContentType(),
+                    knowledgeFilePayloadDO.getContent()
+                ),
                 defaultChunkOptions()
             ));
 
             knowledgeChunkRepository.deleteByKnowledgeFileId(knowledgeFileId);
-            knowledgeChunkRepository.saveAll(toChunkDOs(knowledgeFileId, ingestResult));
+            vectorIndexClient.deleteByKnowledgeFileId(knowledgeFileId);
+
+            List<KnowledgeChunkDO> savedChunks = knowledgeChunkRepository.saveAll(
+                toChunkDOs(knowledgeFileId, ingestResult)
+            );
+
+            vectorIndexClient.upsert(toVectorDocuments(knowledgeBaseDO, knowledgeFileDO, savedChunks));
 
             knowledgeFileDO.setIndexStatus(KnowledgeFileIndexStatus.SUCCESS);
             knowledgeFileDO.setErrorMessage(null);
@@ -153,6 +166,9 @@ public class KnowledgeFileService {
             knowledgeIndexTaskDO.setFinishedAt(LocalDateTime.now());
         } catch (Exception exception) {
             String errorMessage = truncateMessage(exception.getMessage());
+
+            knowledgeChunkRepository.deleteByKnowledgeFileId(knowledgeFileId);
+            vectorIndexClient.deleteByKnowledgeFileId(knowledgeFileId);
 
             knowledgeFileDO.setIndexStatus(KnowledgeFileIndexStatus.FAILED);
             knowledgeFileDO.setErrorMessage(errorMessage);
@@ -186,14 +202,17 @@ public class KnowledgeFileService {
         int resolvedPageNo = pageNo > 0 ? pageNo : KnowledgeBaseConstants.DEFAULT_PAGE_NO;
         int resolvedPageSize = pageSize > 0 ? pageSize : KnowledgeBaseConstants.DEFAULT_PAGE_SIZE;
 
-        List<KnowledgeFileDTO> records = knowledgeFileRepository.findByKnowledgeBaseId(knowledgeBaseId).stream()
-            .map(this::toDTO)
-            .toList();
+        Page<KnowledgeFileDO> page = knowledgeFileRepository.findByKnowledgeBaseId(
+            knowledgeBaseId,
+            PageRequest.of(resolvedPageNo - 1, resolvedPageSize, Sort.by(Sort.Direction.ASC, "id"))
+        );
 
-        int fromIndex = Math.min((resolvedPageNo - 1) * resolvedPageSize, records.size());
-        int toIndex = Math.min(fromIndex + resolvedPageSize, records.size());
-
-        return PageResult.of(records.subList(fromIndex, toIndex), records.size(), resolvedPageNo, resolvedPageSize);
+        return PageResult.of(
+            page.getContent().stream().map(this::toDTO).toList(),
+            page.getTotalElements(),
+            resolvedPageNo,
+            resolvedPageSize
+        );
     }
 
     private KnowledgeBaseDO requireKnowledgeBase(Long knowledgeBaseId) {
@@ -231,6 +250,24 @@ public class KnowledgeFileService {
                 .pageNo(slice.pageNo())
                 .tokenCount(estimateTokenCount(slice.content()))
                 .build())
+            .toList();
+    }
+
+    private List<VectorChunkDocument> toVectorDocuments(
+        KnowledgeBaseDO knowledgeBaseDO,
+        KnowledgeFileDO knowledgeFileDO,
+        List<KnowledgeChunkDO> knowledgeChunks
+    ) {
+        return knowledgeChunks.stream()
+            .map(chunk -> new VectorChunkDocument(
+                knowledgeBaseDO.getId(),
+                knowledgeFileDO.getId(),
+                chunk.getId(),
+                chunk.getChunkNo(),
+                chunk.getContent(),
+                chunk.getPageNo(),
+                embeddingClient.embed(chunk.getContent())
+            ))
             .toList();
     }
 
