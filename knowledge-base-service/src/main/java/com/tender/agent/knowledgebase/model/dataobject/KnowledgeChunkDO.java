@@ -14,10 +14,33 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class KnowledgeChunkDO {
 
+    /**
+     * 分片主键。
+     */
     private Long id;
+
+    /**
+     * 所属知识文件主键。
+     */
     private Long knowledgeFileId;
+
+    /**
+     * 分片序号。
+     */
     private Integer chunkNo;
+
+    /**
+     * 分片正文。
+     */
     private String content;
+
+    /**
+     * 来源页码。
+     */
     private Integer pageNo;
+
+    /**
+     * 预估 token 数量。
+     */
     private Integer tokenCount;
 }
