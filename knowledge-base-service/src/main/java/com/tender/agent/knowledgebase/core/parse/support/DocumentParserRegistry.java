@@ -4,18 +4,17 @@ import com.tender.agent.knowledgebase.core.parse.model.ParseRequest;
 import com.tender.agent.knowledgebase.core.parse.model.ParsedDocument;
 import com.tender.agent.knowledgebase.core.parse.parser.DocumentParser;
 import java.util.List;
-import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
 /**
  * Selects a parser for a parse request.
  */
+@Component
+@RequiredArgsConstructor
 public class DocumentParserRegistry {
 
     private final List<DocumentParser> parsers;
-
-    public DocumentParserRegistry(List<DocumentParser> parsers) {
-        this.parsers = List.copyOf(Objects.requireNonNull(parsers, "parsers must not be null"));
-    }
 
     /**
      * Parses a request with the first matching parser.

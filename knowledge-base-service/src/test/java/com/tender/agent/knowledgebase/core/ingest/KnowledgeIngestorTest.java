@@ -15,12 +15,13 @@ import com.tender.agent.knowledgebase.core.parse.model.ParseRequest;
 import com.tender.agent.knowledgebase.core.parse.parser.TikaDocumentParser;
 import com.tender.agent.knowledgebase.core.parse.support.DocumentParserRegistry;
 import java.util.List;
+import org.apache.tika.Tika;
 import org.junit.jupiter.api.Test;
 
 class KnowledgeIngestorTest {
 
     private final KnowledgeIngestor knowledgeIngestor = new KnowledgeIngestor(
-        new DocumentParserRegistry(List.of(new TikaDocumentParser())),
+        new DocumentParserRegistry(List.of(new TikaDocumentParser(new Tika()))),
         new ChunkStrategyRegistry(List.of(
             new ParagraphChunkStrategy(),
             new FixedWindowChunkStrategy(),

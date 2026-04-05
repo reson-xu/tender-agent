@@ -6,25 +6,21 @@ import com.tender.agent.knowledgebase.core.parse.model.ParsedPage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.apache.tika.Tika;
 import org.apache.tika.exception.TikaException;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
+import org.springframework.stereotype.Component;
 
 /**
  * Parses common document formats into normalized text with Apache Tika.
  */
+@Component
+@RequiredArgsConstructor
 public class TikaDocumentParser implements DocumentParser {
 
     private final Tika tika;
-
-    public TikaDocumentParser() {
-        this(new Tika());
-    }
-
-    public TikaDocumentParser(Tika tika) {
-        this.tika = tika;
-    }
 
     @Override
     public boolean supports(ParseRequest request) {

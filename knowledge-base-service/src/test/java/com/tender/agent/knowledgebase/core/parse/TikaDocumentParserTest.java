@@ -6,11 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.tender.agent.knowledgebase.core.parse.model.ParseRequest;
 import com.tender.agent.knowledgebase.core.parse.model.ParsedDocument;
 import com.tender.agent.knowledgebase.core.parse.parser.TikaDocumentParser;
+import org.apache.tika.Tika;
 import org.junit.jupiter.api.Test;
 
 class TikaDocumentParserTest {
 
-    private final TikaDocumentParser parser = new TikaDocumentParser();
+    private final TikaDocumentParser parser = new TikaDocumentParser(new Tika());
 
     @Test
     void shouldParsePlainTextIntoSinglePage() {

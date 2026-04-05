@@ -7,10 +7,12 @@ import com.tender.agent.knowledgebase.core.chunk.model.ChunkSlice;
 import com.tender.agent.knowledgebase.core.chunk.support.ChunkSplitSupport;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.stereotype.Component;
 
 /**
  * Chunks a document by paragraph boundaries.
  */
+@Component
 public class ParagraphChunkStrategy implements ChunkStrategy {
 
     @Override

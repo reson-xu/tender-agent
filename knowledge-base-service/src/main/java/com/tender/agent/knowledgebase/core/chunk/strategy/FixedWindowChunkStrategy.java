@@ -8,10 +8,12 @@ import com.tender.agent.knowledgebase.core.chunk.support.ChunkSplitSupport;
 import com.tender.agent.knowledgebase.core.parse.model.ParsedPage;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.stereotype.Component;
 
 /**
  * Chunks a document with a fixed-size window.
  */
+@Component
 public class FixedWindowChunkStrategy implements ChunkStrategy {
 
     @Override
