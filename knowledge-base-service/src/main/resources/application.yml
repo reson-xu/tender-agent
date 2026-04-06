@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: ${KB_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:5432/tender_agent}
+    username: ${KB_DATASOURCE_USERNAME:tender}
+    password: ${KB_DATASOURCE_PASSWORD:tender}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+knowledge-base:
+  vector:
+    backend: ${KB_VECTOR_BACKEND:milvus}
+    dimension: ${KB_VECTOR_DIMENSION:128}
+    milvus:
+      uri: ${MILVUS_URI:http://127.0.0.1:19530}
+      token: ${MILVUS_TOKEN:}
+      database-name: ${MILVUS_DATABASE:default}
+      collection-name: ${MILVUS_COLLECTION:knowledge_chunk}
+      vector-field-name: ${MILVUS_VECTOR_FIELD:embedding}
+      metric-type: ${MILVUS_METRIC_TYPE:COSINE}
+      index-type: ${MILVUS_INDEX_TYPE:AUTOINDEX}
+      content-max-length: ${MILVUS_CONTENT_MAX_LENGTH:8192}

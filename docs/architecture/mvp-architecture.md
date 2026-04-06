@@ -54,7 +54,7 @@
 | Authentication / authorization | Spring Security + JWT + RBAC，认证能力先做成 `infra-security` 模块 | 实现快，足够支撑内部系统，避免过早拆 `auth-service` | Keycloak / 企业 SSO / 独立 auth-service | 独立认证服务更完整，但一期接入、运维和权限模型设计成本偏高 |
 | Document parsing | Apache Tika + PDFBox + POI | Java 生态成熟，覆盖 PDF/Word/Docx | LibreOffice headless / Python parser | Python 解析效果有时更强，但跨语言运维复杂度更高 |
 | LLM / embedding adapter | `infra-ai` 共享模块，采用 Provider 抽象层，默认接 OpenAI 兼容接口或企业私有模型网关 | 保持模型可替换，避免绑定单一厂商，同时不增加独立部署单元 | 写死单一模型 SDK / 独立 ai-gateway-service | 写死接入会让后续国产模型切换成本很高；单独服务化对 MVP 偏重 |
-| Shared frameworks | `infra-ai` + `infra-storage` + `infra-security` + `infra-common` | 统一封装通用能力，避免工具类散落在业务服务内 | 各服务自行封装 | 短期看更快，但长期会导致重复代码和边界失控 |
+| Shared frameworks | `tender-framework` + `infra-ai` + `infra-storage` + `infra-security` | 统一封装通用能力，避免工具类散落在业务服务内 | 各服务自行封装 | 短期看更快，但长期会导致重复代码和边界失控 |
 | Deployment / infra | Docker Compose for MVP, Nginx as ingress，必要时再升级 Spring Cloud Gateway | 适合小团队快速上线和验收 | Kubernetes / 独立 gateway-service | K8s 太重；独立网关服务在 MVP 阶段收益有限 |
 | Monitoring / logging | Micrometer + Prometheus + Grafana + Loki | 成本低、可观测性足够 | ELK / SkyWalking | ELK 更完整但更重；SkyWalking 适合更大规模微服务体系 |
 
@@ -76,10 +76,10 @@
   - `knowledge-base-service`
   - `bid-document-service`
 - 共享基础模块推荐命名：
+  - `tender-framework`
   - `infra-ai`
   - `infra-storage`
   - `infra-security`
-  - `infra-common`
 
 # 3. Basic Architecture Design
 
@@ -166,9 +166,10 @@
 - Auth Context
   - 统一封装用户上下文、组织上下文、审计上下文透传。
 
-#### infra-common
+#### tender-framework
 
-- 通用响应、异常码、审计字段、时间与 ID 规范。
+- 一期先承载统一 `Response`、分页模型、错误码契约、异常体系。
+- 二期再补充 RequestId、`ApiLogAspect`、Web 自动配置等横切能力。
 - 只保留跨域真正通用的基础类，不承载业务逻辑。
 
 ## Responsibilities of each module
@@ -313,6 +314,13 @@ Shared runtime support:
 - 业务服务只编排业务，不直接持有底层模型 SDK、S3 SDK 或安全过滤器的细节。
 - 通用能力必须下沉到共享模块，而不是散落在各服务的 `util` 包中。
 - 共享模块暴露 `Facade / Client / Template / Support` 四类稳定接口。
+
+### `tender-framework` phase-one boundary
+
+- 模块结构先拆为 `tender-framework-core` 与 `tender-framework-web` 两个子模块。
+- `tender-framework-core` 负责 `Response`、`PageResult`、`ErrorCode`、通用异常等最小公共契约。
+- `tender-framework-web` 负责后续补充全局异常处理、RequestId 过滤器和 `ApiLogAspect`。
+- 业务服务显式返回 `Response<T>`，不在一期引入自动响应包装。
 
 ### Recommended `infra-ai` package structure
 
